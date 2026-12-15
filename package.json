@@ -8,7 +8,8 @@
     "hello": "echo Hello from npm",
     "build": "tsc",
     "start": "node dist/main.js",
-    "watch": "tsc --watch"
+    "watch": "tsc --watch",
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "typescript": "^7.0.2"
