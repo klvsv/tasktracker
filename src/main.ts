@@ -1,6 +1,6 @@
-// -----------------------------
-// ☆ Types ☆☆☆☆☆☆☆☆☆☆☆☆☆
-// -----------------------------
+// - - - - - - - - - - - - - - - -
+// - Types - - - - - - - - - - - -
+// - - - - - - - - - - - - - - - -
 
 type Priority = "low" | "medium" | "high";
 type TaskStatus = "todo" | "in-progress" | "completed";
@@ -16,15 +16,23 @@ interface Task {
   createdAt: string;
 }
 
-// -----------------------------
-// ☆ Data ☆☆☆☆☆☆☆☆☆☆☆☆☆☆
-// -----------------------------
+// - - - - - - - - - - - - - - - -
+// - Data - - - - - - - - - - - -
+// - - - - - - - - - - - - - - - -
 
 const tasks: Task[] = [];
 
-// -----------------------------
-// ☆ Functions ☆☆☆☆☆☆☆☆☆☆☆
-// -----------------------------
+const searchInput = document.querySelector<HTMLInputElement>("#task-search");
+
+const statusFilter =
+  document.querySelector<HTMLSelectElement>("#status-filter");
+
+const priorityFilter =
+  document.querySelector<HTMLSelectElement>("#priority-filter");
+
+// - - - - - - - - - - - - - - - -
+// - Application logic - - - - - -
+// - - - - - - - - - - - - - - - -
 
 function validateTask(title: string, estimatedMinutes: number): boolean {
   if (title.trim() === "") {
@@ -148,6 +156,24 @@ function searchTasks(query: string): Task[] {
   return tasks.filter((task) => task.title.toLowerCase().includes(searchQuery));
 }
 
+function getVisibleTasks(): Task[] {
+  const query = searchInput?.value.trim() ?? "";
+  const status = statusFilter?.value ?? "all";
+  const priority = priorityFilter?.value ?? "all";
+
+  let visibleTasks = searchTasks(query);
+
+  if (status !== "all") {
+    visibleTasks = visibleTasks.filter((task) => task.status === status);
+  }
+
+  if (priority !== "all") {
+    visibleTasks = visibleTasks.filter((task) => task.priority === priority);
+  }
+
+  return visibleTasks;
+}
+
 function getTasksByStatus(status: TaskStatus): Task[] {
   return tasks.filter((task) => task.status === status);
 }
@@ -180,7 +206,7 @@ function getStatusLabel(status: TaskStatus): string {
     case "todo":
       return "To do";
     case "in-progress":
-      return "In Progress";
+      return "In progress";
     case "completed":
       return "Completed";
   }
@@ -194,9 +220,9 @@ function getBackup(): Task[] {
   return structuredClone(tasks);
 }
 
-// -----------------------------
-// ☆ Rendering ☆☆☆☆☆☆☆☆☆☆☆
-// -----------------------------
+// - - - - - - - - - - - - - - - -
+// - Rendering - - - - - - - - - -
+// - - - - - - - - - - - - - - - -
 
 function createTaskCard(task: Task): HTMLLIElement {
   const taskCard = document.createElement("li");
@@ -266,6 +292,50 @@ function createTaskCard(task: Task): HTMLLIElement {
 
   taskCard.append(time);
 
+  const actions = document.createElement("div");
+  actions.classList.add("task-actions");
+
+  const statusSelect = document.createElement("select");
+  statusSelect.setAttribute("aria-label", `Status for ${task.title}`);
+
+  const statuses: TaskStatus[] = ["todo", "in-progress", "completed"];
+
+  for (const statusValue of statuses) {
+    const option = document.createElement("option");
+
+    option.value = statusValue;
+    option.textContent = getStatusLabel(statusValue);
+    option.selected = statusValue === task.status;
+
+    statusSelect.append(option);
+  }
+
+  statusSelect.addEventListener("change", () => {
+    const newStatus = statusSelect.value;
+
+    if (
+      newStatus === "todo" ||
+      newStatus === "in-progress" ||
+      newStatus === "completed"
+    ) {
+      updateTaskStatus(task.id, newStatus);
+      renderApp();
+    }
+  });
+
+  const deleteButton = document.createElement("button");
+  deleteButton.type = "button";
+  deleteButton.textContent = "Delete";
+  deleteButton.classList.add("button", "button-danger");
+
+  deleteButton.addEventListener("click", () => {
+    removeTask(task.id);
+    renderApp();
+  });
+
+  actions.append(statusSelect, deleteButton);
+  taskCard.append(actions);
+
   return taskCard;
 }
 
@@ -299,10 +369,18 @@ function renderStatistics(): void {
   const inProgressTasks = getTasksByStatus("in-progress").length;
   const completedTasks = getCompletedTasks().length;
 
+  const completionRate =
+    totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
+
   const totalElement = document.querySelector("#total-tasks");
   const todoElement = document.querySelector("#todo-tasks");
   const inProgressElement = document.querySelector("#in-progress-tasks");
   const completedElement = document.querySelector("#completed-tasks");
+  const completionRateElement = document.querySelector("#completion-rate");
+
+  const completionProgress = document.querySelector<HTMLProgressElement>(
+    "#completion-progress",
+  );
 
   if (totalElement) {
     totalElement.textContent = String(totalTasks);
@@ -319,11 +397,54 @@ function renderStatistics(): void {
   if (completedElement) {
     completedElement.textContent = String(completedTasks);
   }
+
+  if (completionRateElement) {
+    completionRateElement.textContent = `${completionRate}%`;
+  }
+
+  if (completionProgress) {
+    completionProgress.value = completionRate;
+    completionProgress.textContent = `${completionRate}%`;
+  }
 }
 
-// -----------------------------
-// ☆ App ☆☆☆☆☆☆☆☆☆☆☆☆☆☆☆
-// -----------------------------
+function renderApp(): void {
+  const visibleTasks = getVisibleTasks();
+
+  renderTasks(visibleTasks);
+  renderStatistics();
+}
+
+// - - - - - - - - - - - - - - - -
+// - Event handling - - - - - - -
+// - - - - - - - - - - - - - - - -
+
+function initializeEvents(): void {
+  if (searchInput) {
+    searchInput.disabled = false;
+    searchInput.addEventListener("input", () => {
+      renderApp();
+    });
+  }
+
+  if (statusFilter) {
+    statusFilter.disabled = false;
+    statusFilter.addEventListener("change", () => {
+      renderApp();
+    });
+  }
+
+  if (priorityFilter) {
+    priorityFilter.disabled = false;
+    priorityFilter.addEventListener("change", () => {
+      renderApp();
+    });
+  }
+}
+
+// - - - - - - - - - - - - - - - -
+// - Application - - - - - - - - -
+// - - - - - - - - - - - - - - - -
 
 const firstTask = addTask(
   "Learn TypeScript",
@@ -362,5 +483,5 @@ if (fourthTask) {
   updateTaskStatus(fourthTask.id, "completed");
 }
 
-renderTasks();
-renderStatistics();
+initializeEvents();
+renderApp();
