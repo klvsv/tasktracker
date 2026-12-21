@@ -20,7 +20,9 @@ interface Task {
 // - Data - - - - - - - - - - - -
 // - - - - - - - - - - - - - - - -
 
+const STORAGE_KEY = "task-tracker-tasks";
 const tasks: Task[] = [];
+
 let editingTaskId: string | null = null;
 
 const searchInput = document.querySelector<HTMLInputElement>("#task-search");
@@ -70,6 +72,7 @@ function addTask(
   };
 
   tasks.push(task);
+  saveTasks();
   console.log(`Task added: ${task.title}`);
 
   return task;
@@ -105,6 +108,7 @@ function updateTask(
   task.description = description?.trim() || undefined;
   task.priority = priority;
   task.estimatedMinutes = estimatedMinutes;
+  saveTasks();
 
   console.log(`Task updated: ${task.title}`);
 }
@@ -118,6 +122,7 @@ function updateTaskStatus(id: string, status: TaskStatus): void {
   }
 
   task.status = status;
+  saveTasks();
   console.log(`Updated status: ${task.title} (${task.status})`);
 }
 
@@ -134,6 +139,7 @@ function addSpentTime(id: string, minutes: number): void {
   }
 
   task.spentMinutes += minutes;
+  saveTasks();
   console.log(`Added ${minutes} minutes to: ${task.title}`);
 }
 
@@ -148,6 +154,7 @@ function removeTask(id: string): void {
   const removedTask = tasks[index];
 
   tasks.splice(index, 1);
+  saveTasks();
   console.log(`Task removed: ${removedTask.title}`);
 }
 
@@ -584,45 +591,44 @@ function initializeEvents(): void {
 }
 
 // - - - - - - - - - - - - - - - -
+// - Storage - - - - - - - - - - -
+// - - - - - - - - - - - - - - - -
+
+function saveTasks(): void {
+  try {
+    const json = JSON.stringify(tasks);
+    localStorage.setItem(STORAGE_KEY, json);
+  } catch (error) {
+    console.log("Could not save tasks", error);
+  }
+}
+
+function loadTasks(): Task[] {
+  try {
+    const savedTasks = localStorage.getItem(STORAGE_KEY);
+
+    if (savedTasks === null) {
+      return [];
+    }
+
+    const parsedTasks: unknown = JSON.parse(savedTasks);
+
+    if (!Array.isArray(parsedTasks)) {
+      return [];
+    }
+
+    return parsedTasks;
+  } catch (error) {
+    console.error("Could not load tasks", error);
+    return [];
+  }
+}
+
+// - - - - - - - - - - - - - - - -
 // - Application - - - - - - - - -
 // - - - - - - - - - - - - - - - -
 
-const firstTask = addTask(
-  "Learn TypeScript",
-  "high",
-  60,
-  "Practice TypeScript fundamentals",
-);
-
-const secondTask = addTask(
-  "Practice modern CSS",
-  "high",
-  90,
-  "Practice Grid and Flexbox",
-);
-
-addTask("Learn Git", "low", 30);
-
-const fourthTask = addTask(
-  "Update portfolio",
-  "medium",
-  120,
-  "Add recent projects to portfolio",
-);
-
-if (firstTask) {
-  addSpentTime(firstTask.id, 70);
-  updateTaskStatus(firstTask.id, "completed");
-}
-
-if (secondTask) {
-  addSpentTime(secondTask.id, 20);
-  updateTaskStatus(secondTask.id, "in-progress");
-}
-
-if (fourthTask) {
-  updateTaskStatus(fourthTask.id, "completed");
-}
+tasks.push(...loadTasks());
 
 initializeEvents();
 renderApp();
