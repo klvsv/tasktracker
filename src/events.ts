@@ -1,4 +1,11 @@
-import { addTask, getTaskById, updateTask, validateTask } from "./tasks.js";
+import {
+  addTask,
+  getTaskById,
+  getTasks,
+  initializeTasks,
+  updateTask,
+  validateTask,
+} from "./tasks.js";
 
 import {
   renderApp,
@@ -7,6 +14,9 @@ import {
   showFormError,
   getEditingTaskId,
 } from "./render.js";
+
+import { fetchExampleTasks } from "./api.js";
+import { saveTasks } from "./storage.js";
 
 // Form events
 
@@ -145,9 +155,61 @@ function initializeFilterEvents(): void {
   }
 }
 
+// example tasks
+
+function initializeExampleTasksEvents(): void {
+  const button = document.querySelector<HTMLButtonElement>(
+    "#load-example-tasks-button",
+  );
+
+  const feedback = document.querySelector<HTMLElement>("#feedback-message");
+
+  if (!button || !feedback) {
+    return;
+  }
+
+  button.addEventListener("click", async () => {
+    if (getTasks().length > 0) {
+      feedback.textContent = "Tasks already exist.";
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Loading...";
+    feedback.textContent = "";
+
+    try {
+      const exampleTasks = await fetchExampleTasks();
+
+      if (getTasks().length > 0) {
+        feedback.textContent = "Tasks already exist.";
+        return;
+      }
+
+      if (!saveTasks(exampleTasks)) {
+        throw new Error("Could not save example tasks");
+      }
+
+      initializeTasks(exampleTasks);
+
+      renderApp();
+
+      feedback.textContent = "Example tasks loaded successfully!";
+    } catch (error) {
+      console.error(error);
+
+      feedback.textContent = "Could not load example tasks.";
+    } finally {
+      button.disabled = false;
+      button.textContent = "Load example tasks";
+    }
+  });
+}
+
 // Initilize events
 
 export function initializeEvents(): void {
   initializeFormEvents();
   initializeFilterEvents();
+  initializeExampleTasksEvents();
 }
