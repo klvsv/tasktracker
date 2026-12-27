@@ -299,7 +299,8 @@ export function closeTaskForm(): void {
 export function openTaskForm(task?: Task): void {
   const formSection = document.querySelector<HTMLElement>("#task-form-section");
 
-  const formHeading = document.querySelector<HTMLHeadElement>("#form-heading");
+  const formHeading =
+    document.querySelector<HTMLHeadingElement>("#form-heading");
 
   const titleInput = document.querySelector<HTMLInputElement>("#task-title");
 
